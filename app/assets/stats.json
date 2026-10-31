@@ -1,32 +1,32 @@
 {
   "cruce": {
     "umbral_probabilidad": 0.7,
-    "celdas_validas": 18646370,
-    "celdas_excluidas_sin_ghi": 1538520,
+    "celdas_validas": 20184890,
+    "celdas_excluidas_sin_ghi": 0,
     "celdas_aptas": 558565,
-    "pct_aptas": 3.0,
+    "pct_aptas": 2.77,
     "rendimiento_region": {
-      "n": 18646370,
-      "min": 887.6,
-      "media": 2129.1,
-      "p50": 2176.2,
-      "p90": 2245.0,
-      "max": 2313.8
+      "n": 20184890,
+      "min": 826.8,
+      "media": 2120.7,
+      "p50": 2168.9,
+      "p90": 2228.7,
+      "max": 2293.7
     },
     "rendimiento_aptas": {
       "n": 558565,
-      "min": 1179.4,
-      "media": 2106.2,
-      "p50": 2146.5,
-      "p90": 2207.3,
-      "max": 2274.0
+      "min": 1221.4,
+      "media": 2107.5,
+      "p50": 2153.1,
+      "p90": 2199.6,
+      "max": 2262.2
     },
-    "ganancia_aptas_pct": -1.07,
+    "ganancia_aptas_pct": -0.62,
     "sensibilidad_formula_combinacion": {
       "formula_usada": "producto: probabilidad_RF * yield_norm",
       "alternativa": "media aritmética ponderada 50/50",
-      "spearman_ranking_vs_alternativa": 0.6467,
-      "overlap_top_1pct_pct": 98.7,
+      "spearman_ranking_vs_alternativa": 0.6568,
+      "overlap_top_1pct_pct": 98.6,
       "nota": "Si el spearman y el overlap son altos, el ranking (y los top-N sitios que se reporten) son robustos a esta elección de fórmula; si son bajos, la elección de 'producto' pesa más de lo que parece y debería justificarse con más alternativas antes de presentarse como definitiva."
     },
     "salidas": {
@@ -41,23 +41,23 @@
     "n_bloques_espaciales": 78,
     "rendimiento_fijo_aptas": {
       "n": 558565,
-      "min": 1179.4,
-      "media": 2106.2,
-      "p50": 2146.5,
-      "p90": 2207.3,
-      "max": 2274.0
+      "min": 1221.4,
+      "media": 2107.5,
+      "p50": 2153.1,
+      "p90": 2199.6,
+      "max": 2262.2
     },
     "rendimiento_seguidor_aptas": {
       "n": 558565,
-      "min": 1236.9,
-      "media": 2516.9,
-      "p50": 2587.6,
-      "p90": 2706.5,
-      "max": 2806.1
+      "min": 1267.8,
+      "media": 2519.0,
+      "p50": 2596.5,
+      "p90": 2694.7,
+      "max": 2785.3
     },
-    "ganancia_seguidor_media_pct": 19.5,
-    "ganancia_seguidor_mediana_celda_pct": 20.2,
-    "ganancia_seguidor_mediana_bloque_pct": 20.35,
+    "ganancia_seguidor_media_pct": 19.52,
+    "ganancia_seguidor_mediana_celda_pct": 20.43,
+    "ganancia_seguidor_mediana_bloque_pct": 20.67,
     "referencia_autor_pct": 36.0,
     "interpretacion": "El seguidor de un eje rinde +19.5% sobre el montaje fijo a 23° en las zonas aptas. El perfil 'agresivo' (prioriza radiación/rendimiento) se beneficia más de esta ganancia; el 'conservador' (prioriza cercanía a infraestructura) la pondera contra el mayor CAPEX y mantenimiento del seguidor. Frente al fijo horizontal (tilt 0°), la misma base de la referencia del autor, la ganancia es +33.6% (-2.4 puntos respecto del ~36%): concuerda con la referencia. Inclinar a 23° rinde 11.8% más que el montaje horizontal. Nota metodológica: 558,565 celdas aptas caen en solo 78 bloques espaciales independientes (pixeles vecinos comparten terreno/sombreado); 78 es el tamaño de muestra efectivo honesto para cualquier lectura de dispersión — no las celdas.",
     "entradas": {
@@ -67,14 +67,14 @@
     },
     "rendimiento_fijo_tilt0_aptas": {
       "n": 558565,
-      "min": 1067.5,
-      "media": 1884.5,
-      "p50": 1925.8,
-      "p90": 2007.2,
-      "max": 2069.7
+      "min": 1109.7,
+      "media": 1885.8,
+      "p50": 1932.5,
+      "p90": 2002.8,
+      "max": 2055.8
     },
     "ganancia_tilt23_vs_tilt0_media_pct": 11.76,
-    "ganancia_seguidor_vs_tilt0_media_pct": 33.56
+    "ganancia_seguidor_vs_tilt0_media_pct": 33.58
   },
   "shap": {
     "n_muestras": 420,
@@ -122,14 +122,14 @@
     "cruce_rendimiento": {
       "n_puntos": 420,
       "muestra": "completa (positivas + negativos de entrenamiento)",
-      "spearman_aptitud_vs_rendimiento": -0.1907,
+      "spearman_aptitud_vs_rendimiento": -0.1924,
       "pvalue": 0.0001,
-      "spearman_ghi_vs_rendimiento": 0.9352,
+      "spearman_ghi_vs_rendimiento": 0.9415,
       "prob_min_apto": 0.7,
       "cruce_solo_sitios_aptos": {
         "n_puntos": 101,
-        "spearman_aptitud_vs_rendimiento": 0.1212,
-        "pvalue": 0.2274
+        "spearman_aptitud_vs_rendimiento": 0.0957,
+        "pvalue": 0.3413
       },
       "interpretacion": "Correlación baja aptitud–rendimiento confirma el desacople de T2: el modelo no persigue la producción física. (basado en n=101, solo sitios con probabilidad >= 0.7)"
     }

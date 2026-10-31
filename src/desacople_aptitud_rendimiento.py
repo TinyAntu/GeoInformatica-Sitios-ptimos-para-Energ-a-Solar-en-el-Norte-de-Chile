@@ -351,7 +351,7 @@ def exportar_tabla_csv(resultados: dict, out_csv_path: str) -> pd.DataFrame:
             'categoria': 'Comparación Rendimiento',
             'metrica': 'ganancia_media_aptas_vs_region',
             'ambito': 'Aptas vs Región',
-            'valor': f"{r['ganancia_media_pct']:+}%",
+            'valor': r['ganancia_media_pct'],   # numérico: la unidad va en su columna
             'unidad': '%',
             'ic_95_inferior': '',
             'ic_95_superior': '',
@@ -362,7 +362,7 @@ def exportar_tabla_csv(resultados: dict, out_csv_path: str) -> pd.DataFrame:
             'categoria': 'Comparación Rendimiento',
             'metrica': 'ganancia_mediana_aptas_vs_region',
             'ambito': 'Aptas vs Región',
-            'valor': f"{r['ganancia_mediana_pct']:+}%",
+            'valor': r['ganancia_mediana_pct'],
             'unidad': '%',
             'ic_95_inferior': '',
             'ic_95_superior': '',

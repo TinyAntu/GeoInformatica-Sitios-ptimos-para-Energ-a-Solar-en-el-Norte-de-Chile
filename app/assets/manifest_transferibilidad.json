@@ -81,8 +81,8 @@
         -69.77922522769924
       ]
     ],
-    "vmin": 1470.1,
-    "vmax": 2117.93,
+    "vmin": 1459.23,
+    "vmax": 2097.8,
     "unidad": "Rendimiento (kWh/kWp/año)",
     "cmap": "inferno",
     "categorias": null,

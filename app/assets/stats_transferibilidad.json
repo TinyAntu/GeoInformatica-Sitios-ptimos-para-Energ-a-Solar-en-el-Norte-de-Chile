@@ -660,32 +660,32 @@
   },
   "cruce": {
     "umbral_probabilidad": 0.7,
-    "celdas_validas": 137968,
-    "celdas_excluidas_sin_ghi": 24196,
+    "celdas_validas": 162164,
+    "celdas_excluidas_sin_ghi": 0,
     "celdas_aptas": 1314,
-    "pct_aptas": 0.95,
+    "pct_aptas": 0.81,
     "rendimiento_region": {
-      "n": 137968,
-      "min": 853.6,
-      "media": 1857.7,
-      "p50": 1876.4,
-      "p90": 2043.3,
-      "max": 2195.5
+      "n": 162164,
+      "min": 886.7,
+      "media": 1844.0,
+      "p50": 1863.6,
+      "p90": 2024.4,
+      "max": 2174.4
     },
     "rendimiento_aptas": {
       "n": 1314,
-      "min": 1480.6,
-      "media": 1824.6,
-      "p50": 1838.2,
-      "p90": 2033.3,
-      "max": 2093.2
+      "min": 1504.9,
+      "media": 1807.3,
+      "p50": 1806.1,
+      "p90": 2026.3,
+      "max": 2072.4
     },
-    "ganancia_aptas_pct": -1.78,
+    "ganancia_aptas_pct": -1.99,
     "sensibilidad_formula_combinacion": {
       "formula_usada": "producto: probabilidad_RF * yield_norm",
       "alternativa": "media aritmética ponderada 50/50",
-      "spearman_ranking_vs_alternativa": 0.6482,
-      "overlap_top_1pct_pct": 94.9,
+      "spearman_ranking_vs_alternativa": 0.6387,
+      "overlap_top_1pct_pct": 93.8,
       "nota": "Si el spearman y el overlap son altos, el ranking (y los top-N sitios que se reporten) son robustos a esta elección de fórmula; si son bajos, la elección de 'producto' pesa más de lo que parece y debería justificarse con más alternativas antes de presentarse como definitiva."
     },
     "salidas": {

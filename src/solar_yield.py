@@ -229,35 +229,57 @@ def _remuestrear_dem(dem_path: str, resolucion_m: float) -> str:
     return out
 
 
-def ghi_a_kwh_dia(ghi):
-    """Devuelve el GHI en kWh/m²/día (lo que espera `--ghi-unit kwh`) y la unidad detectada.
+# Unidades del GHI de origen que se pueden declarar en `solarpv.ghi_origen_unidad`, con su
+# factor a kWh/m²/día. "w_m2" es la irradiancia media de 24 h: 1 W/m² sostenido un día son
+# 24 Wh/m² = 0,024 kWh/m².
+UNIDADES_GHI = {
+    'kwh_dia': (1.0, "kWh/m²/día"),
+    'kwh_anio': (1.0 / 365.0, "kWh/m²/año (dividido por 365)"),
+    'w_m2': (24.0 / 1000.0, "W/m² medio (×24/1000)"),
+}
+
+
+def ghi_a_kwh_dia(ghi, unidad: str = None):
+    """Devuelve el GHI en kWh/m²/día (lo que espera `--ghi-unit kwh`) y la unidad usada.
 
     Indicación del profesor: sobre el desierto un GHI medio diario vale ~6-8 kWh/m²/día y
-    uno anual ~2.000-2.900 kWh/m²/año. Se decide por la mediana de las celdas con dato: el
-    anual se divide por 365; otra escala (W/m², MJ/m²) se rechaza en vez de correr el motor
-    con unidades equivocadas, porque el error no se notaría en la salida.
+    uno anual ~2.000-2.900 kWh/m²/año. Con `unidad` declarada (ver UNIDADES_GHI) se aplica
+    su factor; sin ella se decide por la mediana (diario o anual). En ambos casos el
+    resultado debe quedar en un rango de GHI diario plausible: una unidad mal declarada o
+    no reconocida se rechaza en vez de correr el motor, porque el error no se notaría en
+    la salida.
     """
     import numpy as np
 
     mediana = float(np.nanmedian(ghi))
+    if unidad is not None:
+        if unidad not in UNIDADES_GHI:
+            raise ValueError(f"Unidad de GHI '{unidad}' desconocida; usa una de {sorted(UNIDADES_GHI)}.")
+        factor, etiqueta = UNIDADES_GHI[unidad]
+        if not 1.0 <= mediana * factor <= 12.0:
+            raise ValueError(f"GHI declarado en '{unidad}' con mediana {mediana:.2f}: convertido da "
+                             f"{mediana * factor:.2f} kWh/m²/día, fuera de un GHI diario plausible. "
+                             "Revisa 'solarpv.ghi_origen_unidad'.")
+        return ghi * factor, etiqueta
     if 1.0 <= mediana <= 12.0:
-        return ghi, "kWh/m²/día"
+        return ghi, UNIDADES_GHI['kwh_dia'][1]
     if 365.0 <= mediana <= 4400.0:
-        return ghi / 365.0, "kWh/m²/año (dividido por 365)"
+        return ghi / 365.0, UNIDADES_GHI['kwh_anio'][1]
     raise ValueError(f"GHI con mediana {mediana:.2f}: no parece kWh/m²/día (~6-8 en el desierto) "
-                     f"ni kWh/m²/año (~2.000-2.900). Revisa las unidades del ráster de origen.")
+                     f"ni kWh/m²/año (~2.000-2.900). Si es otra unidad (p. ej. W/m² medio), "
+                     f"declárala en 'solarpv.ghi_origen_unidad'.")
 
 
-def alinear_ghi_a_dem(ghi_origen: str, dem_path: str, salida: str) -> str:
-    """Remuestrea el GHI observado (Explorador Solar) a la grilla exacta del DEM.
+def alinear_ghi_a_dem(ghi_origen: str, dem_path: str, salida: str, unidad: str = None) -> str:
+    """Remuestrea el GHI observado a la grilla exacta del DEM, en kWh/m²/día.
 
     El motor exige que `--ghi` calce celda a celda con el DEM, así que se reproyecta a su
     CRS (EPSG:32719), transform y tamaño, con remuestreo bilineal: el GHI es un campo
     continuo y suave (~1 km), a diferencia del aspect. Sale en kWh/m²/día (`ghi_unit: kwh`):
-    si el origen viene en kWh/m²/año se divide por 365 (`ghi_a_kwh_dia`). Las celdas sin
-    dato o en cero (mar, bordes del producto)
-    se escriben como NaN: el motor las deja en rendimiento 0 y los análisis las excluyen.
-    Se omite si `salida` ya es más nueva que el GHI de origen y el DEM.
+    `unidad` es la del origen (p. ej. "w_m2" para `GHI.tif`), y sin ella se detecta entre
+    diario y anual (`ghi_a_kwh_dia`). Las celdas sin dato o en cero (mar, bordes del
+    producto) se escriben como NaN: el motor las deja en rendimiento 0 y los análisis las
+    excluyen. Se omite si `salida` ya es más nueva que el GHI de origen y el DEM.
     """
     import numpy as np
     import rasterio
@@ -275,8 +297,8 @@ def alinear_ghi_a_dem(ghi_origen: str, dem_path: str, salida: str) -> str:
         if src.nodata is not None:
             sin_dato |= ghi == src.nodata
         ghi[sin_dato] = np.nan
-        ghi, unidad = ghi_a_kwh_dia(ghi)
-        print(f"  Unidad del GHI de origen: {unidad}")
+        ghi, etiqueta = ghi_a_kwh_dia(ghi, unidad)
+        print(f"  Unidad del GHI de origen: {etiqueta}")
         src_transform, src_crs = src.transform, src.crs
 
     with rasterio.open(dem_path) as dem:
@@ -304,26 +326,26 @@ def alinear_ghi_a_dem(ghi_origen: str, dem_path: str, salida: str) -> str:
 def preparar_ghi(cfg: dict, ruta_abs) -> str:
     """Ruta absoluta del GHI alineado que usará el motor, o None si se corre a cielo despejado.
 
-    Si `cfg` declara `ghi_origen`, (re)genera `cfg['ghi']` alineándolo a `cfg['dem']`. Así
-    cada zona (norte, Coquimbo) obtiene su propio GHI en la grilla de su DEM.
+    Si `cfg` declara `ghi_origen`, (re)genera `cfg['ghi']` alineándolo a `cfg['dem']`, en la
+    unidad `cfg['ghi_origen_unidad']`. Así cada zona (norte, Coquimbo) obtiene su propio GHI
+    en la grilla de su DEM.
     """
     if not cfg.get('ghi'):
         return None
     ghi = ruta_abs(cfg['ghi'])
     origen = ruta_abs(cfg['ghi_origen']) if cfg.get('ghi_origen') else None
     if origen and os.path.exists(origen):
-        alinear_ghi_a_dem(origen, ruta_abs(cfg['dem']), ghi)
+        alinear_ghi_a_dem(origen, ruta_abs(cfg['dem']), ghi, unidad=cfg.get('ghi_origen_unidad'))
     elif os.path.exists(ghi):
-        # El origen se descarga aparte del Explorador Solar (no viene en los datos de Drive):
-        # quien ya tiene el GHI alineado puede correr el motor sin él.
+        # Quien ya tiene el GHI alineado puede correr el motor sin el de origen.
         if origen:
             print(f"  [AVISO] No está el GHI de origen ({origen}); se usa el ya alineado: {ghi}")
     else:
         de_origen = f" ni el de origen ({origen})" if origen else ""
         raise FileNotFoundError(
-            f"No se encontró el GHI observado: ni el alineado ({ghi}){de_origen}. Descarga "
-            "el GHI anual del Explorador Solar (ver README) o quita 'solarpv.ghi' para correr "
-            "a cielo despejado.")
+            f"No se encontró el GHI observado: ni el alineado ({ghi}){de_origen}. Revisa "
+            "'solarpv.ghi_origen' (el GHI anual viene con los datos de Drive, ver README) o "
+            "quita 'solarpv.ghi' para correr a cielo despejado.")
     return ghi
 
 

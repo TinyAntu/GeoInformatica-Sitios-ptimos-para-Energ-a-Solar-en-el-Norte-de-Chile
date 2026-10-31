@@ -5,7 +5,7 @@ data/results/
 data/results/aptitud/mapa_probabilidad_aptitud.tif
 docs/
 data/*
-
+figures/
 
 *.tif
 *.gpkg

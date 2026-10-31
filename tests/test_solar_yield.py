@@ -190,9 +190,39 @@ class TestAlinearGhi(unittest.TestCase):
         a, unidad = ghi_a_kwh_dia(diario * 365.0)
         np.testing.assert_allclose(a, diario)
         self.assertIn("365", unidad)
-        # W/m² (~250 en el desierto) no es ninguna de las dos: falla en voz alta.
+        # W/m² sin declarar (~290 en el desierto) no es ninguna de las dos: falla en voz alta.
         with self.assertRaises(ValueError):
             ghi_a_kwh_dia(np.array([[250.0, 270.0]]))
+
+    def test_unidad_declarada_w_m2(self):
+        """GHI.tif viene en W/m² medio de 24 h: 290 W/m² son 6,96 kWh/m²/día."""
+        a, unidad = ghi_a_kwh_dia(np.array([[290.0, 300.0], [np.nan, 250.0]]), "w_m2")
+        np.testing.assert_allclose(a, [[6.96, 7.2], [np.nan, 6.0]])
+        self.assertIn("W/m²", unidad)
+        # Declarar W/m² sobre un ráster que ya está en kWh/m²/día daría ~0,17: se rechaza.
+        with self.assertRaisesRegex(ValueError, "ghi_origen_unidad"):
+            ghi_a_kwh_dia(np.array([[6.5, 7.2]]), "w_m2")
+        with self.assertRaisesRegex(ValueError, "desconocida"):
+            ghi_a_kwh_dia(np.array([[290.0]]), "mj_m2")
+
+    def test_alinear_convierte_w_m2_a_kwh_dia(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        origen = _escribir_raster(os.path.join(tmp.name, "ghi_w_m2.tif"), np.full((400, 400), 290.0),
+                                  crs="EPSG:4326", origin=(-72.0, -25.0), res=0.01)
+        dem = _escribir_raster(os.path.join(tmp.name, "dem.tif"), np.ones((10, 12)) * 1000.0)
+        salida = os.path.join(tmp.name, "ghi_32719.tif")
+        alinear_ghi_a_dem(origen, dem, salida, unidad="w_m2")
+        with rasterio.open(salida) as s:
+            a = s.read(1)
+        np.testing.assert_allclose(a[np.isfinite(a)], 6.96, atol=1e-3)
+        # preparar_ghi lee la unidad del config.
+        salida2 = os.path.join(tmp.name, "ghi_32719_cfg.tif")
+        cfg = {'dem': dem, 'ghi': salida2, 'ghi_origen': origen, 'ghi_origen_unidad': 'w_m2'}
+        self.assertEqual(preparar_ghi(cfg, lambda r: r), salida2)
+        with rasterio.open(salida2) as s:
+            b = s.read(1)
+        np.testing.assert_allclose(b[np.isfinite(b)], 6.96, atol=1e-3)
 
     def test_alinear_convierte_ghi_anual_a_diario(self):
         tmp = tempfile.TemporaryDirectory()
@@ -217,7 +247,7 @@ class TestAlinearGhi(unittest.TestCase):
         self.assertEqual(preparar_ghi(cfg, lambda r: r), alineado)
         # Sin ninguno de los dos: error accionable, no un traceback de rasterio.
         cfg['ghi'] = os.path.join(tmp.name, "tampoco.tif")
-        with self.assertRaisesRegex(FileNotFoundError, "Explorador Solar"):
+        with self.assertRaisesRegex(FileNotFoundError, "ghi_origen"):
             preparar_ghi(cfg, lambda r: r)
 
     def test_preparar_ghi_sin_ghi_es_cielo_despejado(self):

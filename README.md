@@ -67,8 +67,8 @@ Para pasar una copia local con la estructura plana anterior: `python scripts/reo
 2. **Entorno Python:** `pip install -r requirements.txt`. *(Nota en Windows: si `rasterio` o `pyproj` no detectan automáticamente `proj.db`, define `$env:PROJ_LIB=".../rasterio/proj_data"`)*.
 3. **Pipeline Base (Etapas 1–18):** `python scripts/run_pipeline.py --config config.yaml`.
 4. **Motor Rust (`solarpv-rs`):** Opcional pero recomendado para simulación física de rendimiento (`kWh/kWp/año`). Commits exactos:
-   - `solarpv-rs` @ `8f17b9f` (v0.4.0) + `parches/solarpv-rs_tile_ghi_origen.patch` — [https://github.com/franciscoparrao/solarpv-rs](https://github.com/franciscoparrao/solarpv-rs)
-   - `surtgis` @ `v1.2.2` (`4c60871`) — [https://github.com/franciscoparrao/surtgis](https://github.com/franciscoparrao/surtgis)
+   - `solarpv-rs` @ `8f17b9f` (v0.4.0) + `parches/solarpv-rs_tile_ghi_origen.patch` — [https://github.com/franciscoparrao/solarpv-rs](https://github.com/franciscoparrao/solarpv-rs). El parche aplicado es el commit [`78fcc17`](https://github.com/braulinho96/solarpv-rs/commit/78fcc1704221cb166b10253a9d6eb1f905e372ef) (PR al repositorio del motor; se integrará como v0.4.1).
+   - `surtgis` @ `v1.5.2` (`8cad028`, que solo agrega el DOI de Zenodo sobre el tag) — [https://github.com/franciscoparrao/surtgis](https://github.com/franciscoparrao/surtgis). Es la versión que exige el `Cargo.lock` de solarpv-rs v0.4.0 (`surtgis-core 1.5.2`).
 5. **Pruebas Unitarias:** `python -m unittest discover -s tests`.
 
 ### Control de fuga en la infraestructura
@@ -155,7 +155,19 @@ cargo build --release -p solarpv-cli
 
 ### GHI observado
 
-El motor no corre a cielo despejado: reescala la irradiancia con el **GHI anual medio diario del Explorador Solar** (`ghi-m00-ll.tif`, kWh/m²/día), que capta la nubosidad costera. Ese raster se guarda en `data/raw/ghi_explorador_anual.tif` y se alinea con remuestreo bilineal a la grilla exacta del DEM en EPSG:32719 antes de cada corrida (`solarpv.ghi_origen` / `ghi` / `ghi_unit: kwh` en `config.yaml`; Coquimbo usa su propio `transferibilidad.ghi`). Las celdas donde el producto no tiene dato (≈ 7,6 % de la región, en la franja andina oriental) quedan con rendimiento 0 y se excluyen del cruce, de la comparación de montajes y del desacople. Los resultados anteriores, de cielo despejado, están en `data/results/historico/cielo_despejado/`.
+El motor no corre a cielo despejado: reescala la irradiancia con el **GHI anual de `data/raw/GHI.tif`**, el mismo ráster que el modelo usa como variable `ghi`. Así el modelo y el motor comparten un solo GHI, que capta la nubosidad costera.
+
+- **Fuente:** Explorador Solar del Ministerio de Energía, [solar.minenergia.cl/sig](https://solar.minenergia.cl/sig): capa de GHI, promedio anual, EPSG:4326, ~1 km.
+- **Unidades:** el portal rotula la capa como "kWh/m²", pero sus valores son **W/m² medio de 24 h**:
+  - sobre el desierto valen 290–300, que no es un GHI diario (6–8 kWh/m²) ni anual (2.000–2.900 kWh/m²);
+  - multiplicados por 24/1000 coinciden con el GHI diario del mismo Explorador (`ghi-m00-ll.tif`, kWh/m²/día), con una razón mediana de 1,004 y r = 0,986 en la región.
+
+  El motor espera GHI medio diario, así que se multiplica por 24/1000 para pasar a kWh/m²/día (≈ 7 sobre el desierto) y se pasa con `--ghi-unit kwh`.
+- **Alineación:** se alinea con remuestreo bilineal a la grilla exacta del DEM en EPSG:32719 antes de cada corrida.
+- **Configuración:** `solarpv.ghi_origen`, `ghi_origen_unidad: w_m2`, `ghi` y `ghi_unit: kwh` en `config.yaml`. Coquimbo usa su propio `transferibilidad.ghi`.
+- **Control de unidades:** `src/solar_yield.py::ghi_a_kwh_dia` comprueba que el GHI convertido sea un GHI diario plausible y se detiene si la unidad declarada no calza.
+- **Cobertura:** cubre toda Antofagasta y Atacama. Las celdas sin dato (el mar) quedan con rendimiento 0 y se excluyen del cruce, de la comparación de montajes y del desacople.
+- **Versiones anteriores:** hasta el 31-10-2026 se usó el GHI anual del Explorador Solar (`ghi-m00-ll.tif`, kWh/m²/día, en `data/raw/ghi_explorador_anual.tif`). Coincide con `GHI.tif` (r = 0,986), pero no cubre la franja andina. Los resultados de cielo despejado están en `data/results/historico/cielo_despejado/`.
 
 ### Opciones de Montaje y Tilt
 - **Inclinación Óptima a Latitud (`tilt = 23°`):** Inclinación fija estándar para Antofagasta/Atacama (`data/results/rendimiento/rendimiento_fijo_specific_yield.tif`).
