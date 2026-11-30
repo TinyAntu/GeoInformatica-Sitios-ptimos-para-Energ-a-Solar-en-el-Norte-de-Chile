@@ -5,7 +5,9 @@ pipeline con el rendimiento físico de solarpv-rs v0.4.0 y calcula:
   1. Rendimiento medio y mediano regional vs. zonas aptas (P >= prob_min, 0,70 por defecto).
   2. Correlación de Spearman aptitud–rendimiento por celda y agregada en bloques de 30 km
      del SBCV, con intervalo de confianza al 95 % por bootstrap espacial de bloques.
-  3. Tabla CSV consolidada y JSON de metadatos en data/results/analisis/desacople/.
+  3. Control espacial del Spearman por bloques: prueba t modificada de Dutilleul (rangos y
+     medias) y bootstrap de superbloques de 2 x 2 bloques (60 km).
+  4. Tabla CSV consolidada y JSON de metadatos en data/results/analisis/desacople/.
 
 Requiere que el pipeline se haya corrido con `control_fuga.excluir_dedicadas: true`: el
 mapa de aptitud debe venir del modelo sin infraestructura dedicada (ver src/infraestructura.py).
@@ -48,7 +50,9 @@ def main():
     parser.add_argument('--bloque-km', type=float, default=None,
                         help='Tamaño del bloque espacial en km (por defecto, el del SBCV: '
                              'validacion.tamano_bloque_km de config.yaml)')
-    parser.add_argument('--n-bootstrap', type=int, default=1000, help='Número de réplicas bootstrap (default: 1000)')
+    # 10 000 réplicas: con 1 000 el límite del IC de 30 km caía a un lado u otro del 0 por
+    # puro ruido de Monte Carlo.
+    parser.add_argument('--n-bootstrap', type=int, default=10000, help='Número de réplicas bootstrap (default: 10000)')
     parser.add_argument('--random-state', type=int, default=42, help='Semilla aleatoria (default: 42)')
     args = parser.parse_args()
 
@@ -131,6 +135,7 @@ def main():
           f"{r['celdas_excluidas_zonas_exclusion']:,} en zonas de exclusión)")
     print(f"Celdas aptas (P >= {umbral:.2f}):           {r['celdas_aptas']:,} ({r['pct_aptas']}%)")
     print(f"Bloques espaciales de 30 km:      {reg['n_bloques_30km']} en región | {apt['n_bloques_30km']} con celdas aptas")
+    print(f"Superbloques de 60 km (2x2):      {reg['n_superbloques_60km']} en región | {apt['n_superbloques_60km']} con celdas aptas")
     print("-" * 90)
     print(f"Rendimiento regional (kWh/kWp):    media = {r['rendimiento_region']['media']} | mediana = {r['rendimiento_region']['mediana']}")
     print(f"Rendimiento en aptas (kWh/kWp):    media = {r['rendimiento_aptas']['media']} | mediana = {r['rendimiento_aptas']['mediana']}")
@@ -144,6 +149,13 @@ def main():
     print(f"Spearman por bloque (regional):   rho = {sb['rho']:.4f} (IC 95%: [{sb['ic_95_inferior']:.4f}, {sb['ic_95_superior']:.4f}]) | p = {sb['p_valor']}")
     print(f"Spearman por celda (aptas):       rho = {sca['rho']:.4f} (IC 95%: [{sca['ic_95_inferior']:.4f}, {sca['ic_95_superior']:.4f}])")
     print(f"Spearman por bloque (aptas):      rho = {sba['rho']:.4f} (IC 95%: [{sba['ic_95_inferior']:.4f}, {sba['ic_95_superior']:.4f}]) | p = {sba['p_valor']}")
+    print("-" * 90)
+    print("Control espacial del Spearman por bloques:")
+    for etiqueta, sbx in (('región', sb), ('aptas', sba)):
+        ds, dp, bs = sbx['dutilleul_spearman'], sbx['dutilleul_pearson'], sbx['bootstrap_superbloques_60km']
+        print(f"  [{etiqueta}] Dutilleul rangos:  rho = {ds['rho']:.4f} | gl {ds['gl_clasicos']} -> {ds['gl_efectivos']:.2f} | p = {ds['p_valor']}")
+        print(f"  [{etiqueta}] Dutilleul medias:  r   = {dp['r']:.4f} | gl {dp['gl_clasicos']} -> {dp['gl_efectivos']:.2f} | p = {dp['p_valor']}")
+        print(f"  [{etiqueta}] Superbloques 60 km: IC 95% [{bs['ic_95_inferior']:.4f}, {bs['ic_95_superior']:.4f}] (G={bs['n_superbloques']})")
     print("-" * 90)
     print(f"Tabla CSV generada en:            {out_csv}")
     print(f"JSON con metadatos en:            {out_json}")
